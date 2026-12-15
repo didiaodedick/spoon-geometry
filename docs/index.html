@@ -1,0 +1,1731 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="从一把缺了口的勺子开始，用九张交互图观察缺口、倾角、曲率和用料如何改变盛汤的容量。">
+  <title>勺子的几何学</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --paper: #f6f7f5;
+      --background: #fff;
+      --foreground: #172d3b;
+      --muted-foreground: #516473;
+      --border: #d7dfe3;
+      --accent: #0b588e;
+      --wash: #e2eef7;
+      --viz-series-1: #1479b8;
+      --viz-series-2: #df792b;
+      --red: #c9302e;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --paper: #11191f;
+        --background: #19262f;
+        --foreground: #edf3f8;
+        --muted-foreground: #b2c3ce;
+        --border: #384b59;
+        --accent: #8bcaff;
+        --wash: #1b3c52;
+        --viz-series-1: #62bbfa;
+        --viz-series-2: #ffae53;
+        --red: #ff695e;
+      }
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body {
+      margin: 0;
+      color: var(--foreground);
+      background: var(--paper);
+      font: 16px/1.65 Inter, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+    }
+    h1, h2, p { margin: 0; }
+    a { color: var(--accent); text-underline-offset: 4px; }
+    button, select, input { color: inherit; font: inherit; }
+    button, select, input, .form-check { cursor: pointer; }
+    button, a { touch-action: manipulation; }
+    input { accent-color: var(--viz-series-1); }
+    .wrap { width: min(1120px, 92%); margin: auto; }
+    .masthead { border-bottom: 1px solid var(--border); }
+    .masthead .wrap, .brand, .stepper, .menu-small, .sources {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .masthead .wrap { min-height: 74px; }
+    .masthead a, .contents a, .stepper a { text-decoration: none; }
+    .masthead a:hover, .stepper a:hover { text-decoration: underline; }
+    .brand { font-size: 21px; font-weight: 700; color: var(--foreground); letter-spacing: .055em; }
+    .brand svg { color: var(--viz-series-1); }
+    .repo { font-size: 14px; }
+    .layout {
+      display: grid;
+      grid-template-columns: 207px minmax(0, 1fr);
+      gap: clamp(30px, 5vw, 68px);
+      padding: 35px 0 28px;
+    }
+    .contents { align-self: start; }
+    .contents h2 {
+      font-size: 13px;
+      color: var(--muted-foreground);
+      font-weight: 500;
+      letter-spacing: .09em;
+      margin: 3px 0 9px 13px;
+    }
+    .contents a {
+      display: flex;
+      align-items: center;
+      min-height: 44px;
+      gap: 14px;
+      border-radius: 8px;
+      font-size: 15px;
+      padding: 7px 13px;
+      color: inherit;
+    }
+    .contents a + h2 { margin-top: 26px; }
+    .contents a span { font: 13px/1.5 "IBM Plex Mono", Consolas, monospace; color: var(--muted-foreground); }
+    .contents a:not([aria-current]):hover { background: var(--background); }
+    .contents [aria-current="page"] { color: var(--accent); background: var(--wash); font-weight: 650; }
+    .contents [aria-current="page"] span { color: inherit; }
+    .menu-small { display: none; }
+    h1 { line-height: 1.38; font-size: clamp(25px, 2.5vw, 33px); letter-spacing: .012em; text-wrap: balance; }
+    .guide { margin: 8px 0 18px; color: var(--muted-foreground); }
+    .experiment {
+      background: var(--background);
+      border: 1px solid var(--border);
+      padding: 20px clamp(20px, 2.6vw, 34px);
+      border-radius: 16px;
+      font-size: 15px;
+      line-height: 1.5;
+    }
+    .explain { margin: 21px 0 6px; line-height: 1.85; }
+    .scope, .source { font-size: 14px; }
+    .scope { color: var(--muted-foreground); }
+    .source { display: inline-block; margin-top: 8px; }
+    .stepper { margin-top: 23px; border-top: 1px solid var(--border); padding: 10px 0; font-size: 15px; }
+    .stepper a { display: flex; align-items: center; min-height: 44px; gap: 6px; }
+    #next { margin-left: auto; text-align: right; }
+    .sources { color: var(--muted-foreground); font-size: 13px; flex-wrap: wrap; }
+    .text-small { font-size: 13px; }
+    .text-muted { color: var(--muted-foreground); }
+    .tabular-nums, output { font-variant-numeric: tabular-nums; }
+    .form-range { display: block; width: 100%; height: 32px; margin: 1px 0; }
+    .form-check { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; }
+    .form-check-input { flex-shrink: 0; margin: 0; width: 17px; height: 17px; }
+    .form-label { display: block; min-width: 0; }
+    .viz-row { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 20px; }
+    .btn {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--foreground);
+      background: var(--background);
+      padding: 6px 14px;
+      font-size: 14px;
+      min-height: 36px;
+    }
+    .btn:hover { border-color: var(--accent); }
+    .btn[aria-pressed="true"] { border-color: var(--accent); background: var(--wash); color: var(--accent); font-weight: 600; }
+    #spoon-depth-model #spoon-volume { font-weight: 650; color: var(--accent); }
+    #retention-chart svg { display: block; width: 100%; }
+    .presets { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-bottom: 17px; }
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: minmax(0, 1fr); padding-top: 16px; }
+      .contents { display: none; }
+      .menu-small { display: flex; margin-bottom: 20px; font-size: 14px; color: var(--muted-foreground); }
+      .menu-small select {
+        background: var(--background);
+        color: var(--foreground);
+        border: 1px solid var(--border);
+        min-height: 44px;
+        border-radius: 8px;
+        padding: 0 10px;
+        font-size: 16px;
+        min-width: 0;
+        flex: 1;
+      }
+      .masthead .wrap { min-height: 60px; }
+    }
+    @media (max-width: 540px) {
+      .brand { gap: 7px; font-size: 18px; }
+      .brand svg { width: 32px; }
+      .repo { font-size: 13px; }
+      .guide, .explain { font-size: 15px; }
+      .experiment { font-size: 14px; padding: 14px 12px; border-radius: 12px; }
+      .text-small { font-size: 12px; }
+      .viz-row { gap: 2px 12px; }
+      .btn { padding: 6px 10px; }
+      .stepper { font-size: 14px; }
+      .stepper span { display: none; }
+      .sources { gap: 6px 15px; }
+      .menu-small { gap: 8px; }
+    }
+    @media (pointer: coarse) {
+      .form-check, .form-range, .btn { min-height: 44px; }
+    }
+    /* 缺口与容量 */
+    #spoon-depth-model {
+      --steel: color-mix(in srgb, var(--foreground) 58%, var(--background));
+      --metal: color-mix(in srgb, var(--foreground) 8%, var(--background));
+      --liquid: var(--viz-series-1);
+      --break: color-mix(in srgb, var(--viz-series-2) 85%, var(--foreground));
+      container-type: inline-size;
+    }
+    #spoon-depth-model .key { display:flex; flex-wrap:wrap; align-items:center; gap:16px; }
+    #spoon-depth-model .key span { display:inline-flex; align-items:center; gap:6px; }
+    #spoon-depth-model .key i { display:inline-block; }
+    #spoon-depth-model .views { display:grid; grid-template-columns:minmax(0, 2.4fr) minmax(160px, 1fr); align-items:center; gap:22px; margin-block:6px 16px; }
+    #spoon-depth-model svg { width:100%; display:block; }
+    #spoon-depth-model .readings { display:grid; gap:20px; }
+    #spoon-depth-model .metric { display:flex; align-items:baseline; justify-content:space-between; gap:4px; }
+    #spoon-depth-model .metric output { font-size:1.27em; font-weight:500; }
+    #spoon-depth-model .track { margin-top:6px; height:6px; border-radius:3px; background:var(--metal); overflow:hidden; }
+    #spoon-depth-model .track div { height:100%; background:var(--liquid); }
+    #spoon-depth-model .setting { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
+    #spoon-depth-model .setting output { font-weight:500; margin-left:5px; }
+    @container (max-width: 585px) {
+      #spoon-depth-model .views { grid-template-columns:1fr; gap:12px; }
+      #spoon-depth-model .readings { grid-template-columns:repeat(3, minmax(0,1fr)); gap:14px; }
+      #spoon-depth-model .metric { flex-direction:column; gap:2px; }
+    }
+
+    /* 最佳倾角 */
+    #spoon-optimum {
+      --soup: var(--viz-series-1);
+      --spill: color-mix(in srgb,var(--viz-series-2) 85%,var(--foreground));
+      --steel: color-mix(in srgb,var(--foreground) 65%,var(--background));
+      --enamel: color-mix(in srgb,var(--foreground) 8%,var(--background));
+      --ghost: color-mix(in srgb,var(--foreground) 35%,var(--background));
+      container-type:inline-size;
+    }
+    #spoon-optimum .angles { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; }
+    #spoon-optimum .sketches { display:grid; grid-template-columns:37fr 59fr; gap:4%; align-items:end; }
+    #spoon-optimum .sketches svg { width:100%; display:block; }
+    #spoon-optimum .sketches div { min-width:0; text-align:center; }
+    #spoon-optimum .legend { display:flex; align-items:center; flex-wrap:wrap; justify-content:center; gap:6px 16px; margin:12px 0 4px; }
+    #spoon-optimum .legend span { display:inline-flex; align-items:center; gap:6px; }
+    #spoon-optimum .badge-water { width:13px; height:9px; background:var(--soup); border-radius:50%; }
+    #spoon-optimum .badge-spill { width:9px; height:9px; background:var(--spill); border-radius:50%; }
+    #spoon-optimum .badge-lost { width:16px; border-top:1.5px dashed var(--steel); }
+    #spoon-optimum .results { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); margin:16px 0; gap:6px; }
+    #spoon-optimum .results div { display:flex; align-items:center; justify-content:center; gap:3px 10px; flex-wrap:wrap; }
+    #spoon-optimum .results output { font-weight:500; font-size:1.28em; }
+    #spoon-optimum .labelled { display:inline-flex; gap:9px; align-items:baseline; }
+    #spoon-optimum .labelled output { font-weight:500; }
+    @container (max-width:540px) {
+      #spoon-optimum .results div { flex-direction:column; }
+      #spoon-optimum .legend { gap:6px 12px; }
+    }
+
+    /* 勺壁的弧度 */
+    #spoon-profile-demo {
+      --water:var(--viz-series-1);
+      --cut:color-mix(in srgb,var(--viz-series-2) 86%,var(--foreground));
+      --line:color-mix(in srgb,var(--foreground) 67%,var(--background));
+      --lost:color-mix(in srgb,var(--foreground) 42%,var(--background));
+    }
+    #spoon-profile-demo .profile-summary {display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px;}
+    #spoon-profile-demo .profile-summary strong {font-size:1.4em;font-weight:500;}
+    #spoon-profile-demo .profile-summary div {white-space:nowrap;}
+    #spoon-profile-demo svg {width:100%;display:block;margin:5px 0;}
+    #spoon-profile-demo .key {display:flex;gap:6px 16px;align-items:center;justify-content:center;flex-wrap:wrap;margin-bottom:18px;}
+    #spoon-profile-demo .key span {display:inline-flex;align-items:center;gap:6px;}
+    #spoon-profile-demo .cut-mark {width:8px;height:8px;border-radius:50%;background:var(--cut);}
+    #spoon-profile-demo .water-mark {width:14px;height:9px;background:var(--water);}
+    #spoon-profile-demo .lost-mark {width:18px;border-top:2px dashed var(--lost);}
+    #spoon-profile-demo .between {display:flex;justify-content:space-between;align-items:baseline;gap:4px;}
+    #spoon-profile-demo .scale {display:grid;grid-template-columns:repeat(3,1fr);margin-bottom:16px;}
+    #spoon-profile-demo .scale :nth-child(2) {text-align:center;}
+    #spoon-profile-demo .scale :last-child {text-align:right;}
+
+    /* 角度突变 */
+    #spoon-tipping-point {
+      --soup:var(--viz-series-1);
+      --neck:color-mix(in srgb,var(--viz-series-2) 83%,var(--foreground));
+      --wall:color-mix(in srgb,var(--foreground) 55%,var(--background));
+      --face:color-mix(in srgb,var(--foreground) 6%,var(--background));
+      --outline:color-mix(in srgb,var(--soup) 60%,var(--foreground));
+      container-type:inline-size;
+    }
+    #spoon-tipping-point .scene {display:grid;grid-template-columns:minmax(0,2.25fr) minmax(170px,1fr);gap:22px;align-items:center;margin:14px 0;}
+    #spoon-tipping-point svg {display:block;width:100%;}
+    #spoon-tipping-point .key {display:flex;justify-content:center;align-items:center;gap:6px 15px;flex-wrap:wrap;margin-top:8px;}
+    #spoon-tipping-point .key span {display:inline-flex;align-items:center;gap:5px;}
+    #spoon-tipping-point .water {width:13px;height:10px;background:var(--soup);border-radius:50%;}
+    #spoon-tipping-point .limit {width:15px;border-top:2px dashed var(--outline);}
+    #spoon-tipping-point .readings {display:grid;gap:16px;}
+    #spoon-tipping-point .reading {display:flex;align-items:baseline;justify-content:space-between;gap:3px 6px;flex-wrap:wrap;}
+    #spoon-tipping-point output {font-weight:500;white-space:nowrap;}
+    #spoon-tipping-point .reading output {font-size:1.17em;}
+    #spoon-tipping-point .axis {display:grid;grid-template-columns:repeat(3,1fr);gap:3px;}
+    #spoon-tipping-point .axis span:nth-child(2) {text-align:center;}
+    #spoon-tipping-point .axis span:last-child {text-align:right;}
+    #spoon-tipping-point .control-label {display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px;}
+    @container (max-width:585px){
+      #spoon-tipping-point .scene {grid-template-columns:1fr;gap:16px;}
+      #spoon-tipping-point .readings {grid-template-columns:repeat(3,1fr);gap:6px;}
+      #spoon-tipping-point .reading {flex-direction:column;}
+      #spoon-tipping-point .reading output {font-size:1.05em;}
+    }
+
+    /* 最怕漏在哪里 */
+    #spoon-loss-map {
+      --ink:color-mix(in srgb,var(--foreground) 60%,var(--background));
+      --risk:color-mix(in srgb,var(--red) 66%,var(--viz-series-2));
+      --safe:color-mix(in srgb,var(--viz-series-1) 70%,var(--foreground));
+      --low:color-mix(in srgb,var(--foreground) 7%,var(--background));
+      container-type:inline-size;
+    }
+    #spoon-loss-map .surface {position:relative;margin:12px 0 4px;color:var(--low);}
+    #spoon-loss-map canvas {display:block;width:100%;color:var(--risk);touch-action:none;cursor:crosshair;}
+    #spoon-loss-map svg {position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none;}
+    #spoon-loss-map .key {display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:6px 18px;margin-bottom:14px;}
+    #spoon-loss-map .key span {display:inline-flex;align-items:center;gap:6px;}
+    #spoon-loss-map .gradient {height:9px;width:70px;border-radius:2px;background:linear-gradient(to right,var(--low),color-mix(in srgb,var(--risk) 94%,var(--low)));}
+    #spoon-loss-map .key .edge {width:16px;border-top:2px dashed var(--safe);}
+    #spoon-loss-map .key .point {width:9px;height:9px;border-radius:50%;background:var(--foreground);}
+    #spoon-loss-map .data {display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px;}
+    #spoon-loss-map .data div {display:flex;justify-content:center;gap:4px 9px;align-items:baseline;flex-wrap:wrap;}
+    #spoon-loss-map output {white-space:nowrap;font-weight:500;}
+    #spoon-loss-map .data output {font-size:1.29em;}
+    #spoon-loss-map .control {display:flex;justify-content:space-between;flex-wrap:wrap;align-items:center;gap:6px;}
+    #spoon-loss-map .ticks {display:flex;justify-content:space-between;}
+    @container (max-width:560px) {
+      #spoon-loss-map .data div {flex-direction:column;align-items:center;}
+      #spoon-loss-map .key {gap:6px 10px;}
+      #spoon-loss-map .gradient {width:46px;}
+    }
+
+    /* 宽边的作用 */
+    #guard-spoon-comparison {
+      --wall:color-mix(in srgb,var(--foreground) 63%,var(--background));
+      --surface:color-mix(in srgb,var(--foreground) 8%,var(--background));
+      --water:var(--viz-series-1);
+      --chip:color-mix(in srgb,var(--viz-series-2) 86%,var(--foreground));
+    }
+    #guard-spoon-comparison .controls {display:flex;flex-wrap:wrap;align-items:center;gap:5px 16px;}
+    #guard-spoon-comparison .pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));text-align:center;gap:6px;}
+    #guard-spoon-comparison .names {margin-top:16px;font-weight:500;}
+    #guard-spoon-comparison svg {display:block;width:100%;margin-block:5px 6px;}
+    #guard-spoon-comparison .pair output {display:block;font-size:1.38em;font-weight:500;}
+    #guard-spoon-comparison .legend {display:flex;justify-content:center;gap:6px 17px;align-items:center;flex-wrap:wrap;margin-top:14px;}
+    #guard-spoon-comparison .legend span {display:inline-flex;align-items:center;gap:6px;}
+    #guard-spoon-comparison .legend i {display:inline-block;width:14px;height:9px;border-radius:2px;}
+    #guard-spoon-comparison .legend .fine {height:0;border-top:2px dashed var(--chip);}
+
+    /* 半球的四种切法 */
+    #spoon-cut-angles {
+      --water:var(--viz-series-1);
+      --chip:var(--viz-series-2);
+      --soft:color-mix(in srgb,var(--foreground) 48%,var(--background));
+    }
+    #spoon-cut-angles .choice {display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+    #spoon-cut-angles .sketch {display:grid;grid-template-columns:1.2fr 1fr;gap:23px}
+    #spoon-cut-angles .sketch>div {min-width:0}
+    #spoon-cut-angles svg {width:100%;display:block;overflow:visible}
+    #spoon-cut-angles svg text {font-family:inherit;fill:var(--foreground);font-size:12px}
+    #spoon-cut-angles .detail {display:flex;gap:14px;flex-wrap:wrap;align-items:baseline}
+    #spoon-cut-angles .detail strong {font-size:1.45em;color:var(--water);font-weight:500}
+    #spoon-cut-angles .swatch {width:17px;display:inline-block;vertical-align:middle;margin-right:5px}
+    #spoon-cut-angles .labels {display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:8px}
+    #spoon-cut-angles .view {container-type:inline-size}
+    @container(max-width:570px) {
+      #spoon-cut-angles .sketch {grid-template-columns:1fr;gap:17px}
+    }
+
+    /* 效率与抗损性 */
+    #spoon-frontier {container-type:inline-size;--metal:color-mix(in srgb,var(--foreground) 59%,var(--background));}
+    #spoon-frontier .control-label {display:flex;align-items:baseline;justify-content:space-between;gap:6px;flex-wrap:wrap;}
+    #spoon-frontier .readouts {display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px;}
+    #spoon-frontier .readouts .column {min-width:0;}
+    #spoon-frontier .sample {display:inline-block;width:17px;height:3px;vertical-align:middle;margin-right:5px;background:var(--c);}
+    #spoon-frontier output {font-weight:500;font-size:1.2em;}
+    #spoon-frontier .readouts output {font-size:1.42em;}
+    #spoon-frontier .sketch {display:block;width:100%;}
+    #spoon-frontier .series-label {display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:2px 5px;}
+    #spoon-frontier .detail {text-align:center;}
+    #spoon-frontier .curve-key {display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 18px;margin-bottom:9px;}
+    #spoon-frontier .curve-key span {display:inline-flex;gap:5px;align-items:center;}
+    #spoon-frontier .curve-key i {display:inline-block;width:18px;border-top:2px solid var(--metal);}
+    @container(max-width:530px) {
+      #spoon-frontier .series-label {flex-direction:column;}
+      #spoon-frontier .sample {width:12px;}
+      #spoon-frontier .curve-key {gap:4px 10px;}
+    }
+
+    /* 三把椭圆勺 */
+    #spoon-design-test {
+      --metal:color-mix(in srgb,var(--foreground) 68%,var(--background));
+      --soup:var(--viz-series-1);
+      --liquid:color-mix(in srgb,var(--soup) 37%,var(--background));
+      --edge:color-mix(in srgb,var(--foreground) 32%,var(--background));
+    }
+    #spoon-design-test .modes{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 15px}
+    #spoon-design-test .body{container-type:inline-size}
+    #spoon-design-test .settings{display:grid;grid-template-columns:1fr 1fr;gap:6px 26px}
+    #spoon-design-test .desc{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+    #spoon-design-test .compare{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:19px;margin:14px 0 4px}
+    #spoon-design-test .illustration{min-width:0}
+    #spoon-design-test .illustration svg{width:100%;display:block}
+    #spoon-design-test .item{text-align:center}
+    #spoon-design-test .model{font-weight:500}
+    #spoon-design-test .amount{color:var(--soup);font-size:1.45em;font-weight:500}
+    #spoon-design-test .figure-title{margin-bottom:3px}
+    #spoon-design-test .actual{margin-top:2px}
+    #spoon-design-test .note{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:15px}
+    #spoon-design-test .symbol{width:16px;display:inline-block;vertical-align:middle;margin-right:6px}
+    @container(max-width:585px){
+      #spoon-design-test .compare{grid-template-columns:1fr;gap:12px}
+      #spoon-design-test .item{display:grid;grid-template-columns:minmax(115px,1fr) minmax(128px,.86fr);align-items:center;text-align:left;gap:0 12px}
+      #spoon-design-test .illustration{grid-column:1;grid-row:1/3}
+      #spoon-design-test .figure-title{grid-column:2;grid-row:1;align-self:end}
+      #spoon-design-test .volumes{grid-column:2;grid-row:2;align-self:start}
+      #spoon-design-test .settings{grid-template-columns:1fr}
+    }
+  </style>
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap">
+      <a class="brand" href="#capacity" aria-label="勺子的几何学，回到第一张图">
+        <svg aria-hidden="true" width="43" height="36" viewBox="0 0 48 36" fill="none">
+          <path d="M2 17Q17 39 31 17Z" fill="currentColor" opacity=".28"/>
+          <path d="M2 17H31" stroke="currentColor" stroke-width="2"/>
+          <path d="M2 17Q16 41 31 17L46 10" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/>
+          <path d="M16 3Q8 14 16 14Q24 14 16 3" fill="currentColor"/>
+        </svg>
+        勺子的几何学
+      </a>
+      <a class="repo" href="https://github.com/didiaodedick/spoon-geometry">GitHub 文稿 ↗</a>
+    </div>
+  </header>
+  <div class="wrap layout">
+    <nav class="contents" aria-label="交互图目录">
+      <h2>从一把破勺开始</h2>
+      <a href="#capacity"><span>01</span>缺口与容量</a>
+      <a href="#optimum"><span>02</span>最佳倾角</a>
+      <a href="#profile"><span>03</span>勺壁的弧度</a>
+      <h2>破损的位置</h2>
+      <a href="#tipping-point"><span>04</span>角度突变</a>
+      <a href="#sensitive-point"><span>05</span>最怕漏在哪里</a>
+      <a href="#rim-protection"><span>06</span>宽边的作用</a>
+      <h2>切法与设计</h2>
+      <a href="#cut-angles"><span>07</span>半球的四种切法</a>
+      <a href="#pareto"><span>08</span>效率与抗损性</a>
+      <a href="#design-test"><span>09</span>三把椭圆勺</a>
+    </nav>
+    <main>
+      <label class="menu-small">切换图解
+        <select id="chapter"></select>
+      </label>
+      <noscript>请启用 JavaScript 操作这九张交互图。也可以从页面顶部进入 GitHub 阅读文稿。</noscript>
+      <section id="panel-capacity" aria-labelledby="title-capacity" hidden>
+        <h1 id="title-capacity">勺面缺了三分之一，还能盛多少汤？</h1>
+        <p class="guide">拖动滑块改变缺口大小，再勾选「抬高缺口」，看汤面能升多高。</p>
+        <div class="experiment">
+          <div id="spoon-depth-model">
+            <div class="key text-small">
+              <span><i style="width:15px;height:9px;border-radius:50%;background:var(--liquid)"></i>汤</span>
+              <span><i style="width:9px;height:9px;border-radius:50%;background:var(--break)"></i>溢出点</span>
+              <span><i style="width:18px;border-top:2px dashed var(--steel)"></i>缺失部分</span>
+            </div>
+            <div class="views">
+              <svg role="img" aria-label="抛物面勺子的纵剖面与俯视图，汤面恰好接触最低边缘"></svg>
+              <div class="readings tabular-nums" aria-live="polite">
+                <div>
+                  <div class="metric"><span>勺面剩余</span><output id="spoon-shell"></output></div>
+                  <div class="track"><div style="background:var(--steel)"></div></div>
+                </div>
+                <div>
+                  <div class="metric"><span>汤面剩余</span><output id="spoon-surface"></output></div>
+                  <div class="track"><div></div></div>
+                </div>
+                <div>
+                  <div class="metric"><span>容量剩余</span><output id="spoon-volume"></output></div>
+                  <div class="track"><div></div></div>
+                </div>
+              </div>
+            </div>
+            <div class="setting">
+              <label for="spoon-loss">缺掉的俯视面积 <output id="spoon-part" class="tabular-nums"></output></label>
+              <label class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="spoon-lift">
+                <span class="form-check-label">抬高缺口</span>
+              </label>
+            </div>
+            <input id="spoon-loss" class="form-range" type="range" min="0" max="150" step="1" value="100">
+          </div>
+        </div>
+        <p class="explain">把勺子平放，汤刚碰到缺口的最低点就会流走。抬高缺口，另一边的勺沿就会降低。两边一样高时，这把勺子能留住最多的汤。</p>
+        <p class="scope">这里用椭圆抛物面模拟勺子。勺面按俯视面积计算，汤面按水平液面的实际面积计算。</p>
+      </section>
+
+      <section id="panel-optimum" aria-labelledby="title-optimum" hidden>
+        <h1 id="title-optimum">同样少了三分之一，怎么拿最合适？</h1>
+        <p class="guide">切换「单侧直切」和「削去外圈」。拖动角度滑块，试着让当前容量接近最大容量。</p>
+        <div class="experiment">
+          <div id="spoon-optimum">
+            <div class="viz-row" role="group" aria-label="缺口形状">
+              <label class="form-check">
+                <input type="radio" class="form-check-input" name="spoon-trim" value="slice" checked>
+                <span class="form-check-label">单侧直切</span>
+              </label>
+              <label class="form-check">
+                <input type="radio" class="form-check-input" name="spoon-trim" value="ring">
+                <span class="form-check-label">削去外圈</span>
+              </label>
+            </div>
+            <div class="sketches text-small text-muted">
+              <div>
+                <svg id="spoon-xy" role="img" aria-label="把椭圆勺口拉成圆后，汤在勺面上的覆盖范围"></svg>
+                勺口拉圆后
+              </div>
+              <div>
+                <svg id="spoon-xz" role="img" aria-label="沿勺子长轴的纵剖面，水面保持水平"></svg>
+                勺子纵剖面
+              </div>
+            </div>
+            <div class="legend text-small">
+              <span><i class="badge-water"></i>汤</span>
+              <span><i class="badge-spill"></i>溢出点</span>
+              <span><i class="badge-lost"></i>缺失部分</span>
+            </div>
+            <div class="results tabular-nums" aria-live="polite">
+              <div><span>当前容量</span><output id="spoon-now"></output></div>
+              <div><span>最大容量</span><output id="spoon-max"></output></div>
+              <div><span>最佳倾角</span><output id="spoon-best"></output></div>
+            </div>
+            <label class="labelled" for="spoon-missing">缺掉的俯视面积 <output id="spoon-pct" class="tabular-nums"></output></label>
+            <input class="form-range" id="spoon-missing" type="range" min="0" max="300" step="1" value="100">
+            <div class="angles">
+              <label class="labelled" for="spoon-rotation">抬高左端 <output id="spoon-degrees" class="tabular-nums"></output></label>
+              <label class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="spoon-auto" checked>
+                <span class="form-check-label">自动取最佳角度</span>
+              </label>
+            </div>
+            <input class="form-range" id="spoon-rotation" type="range" min="0" max="40" step="0.1" value="0">
+          </div>
+        </div>
+        <p class="explain">缺口在一边时，抬起这一边可以多盛汤。整圈一起削低时，勺沿仍然一样高，向哪边倾斜都会让汤更早溢出。</p>
+        <p class="scope">固定椭圆抛物面的形状，按俯视面积计算缺损比例。两个容量都以完好时的容量为 100%。</p>
+      </section>
+
+      <section id="panel-profile" aria-labelledby="title-profile" hidden>
+        <h1 id="title-profile">勺口一样大，弧度会改变结果吗？</h1>
+        <p class="guide">先固定削去的面积，只拖动「内壁轮廓」，看两处橙色断口的高度怎么变。</p>
+        <div class="experiment">
+          <div id="spoon-profile-demo">
+            <div class="profile-summary tabular-nums" aria-live="polite">
+              <div>原容量 10 mL</div>
+              <div>最多剩 <strong id="profile-ml"></strong> mL</div>
+              <div id="profile-fraction"></div>
+            </div>
+            <svg id="profile-section" role="img" aria-label="圆勺通过中心的剖面，外圈被等高削去后，剩余的汤最深能到断口处"></svg>
+            <div class="key text-small">
+              <span><i class="water-mark"></i>剩余的汤</span>
+              <span><i class="cut-mark"></i>断口</span>
+              <span><i class="lost-mark"></i>削去的外圈</span>
+            </div>
+            <label class="between" for="profile-bend">
+              <span>内壁轮廓</span>
+              <output id="profile-lambda" class="tabular-nums"></output>
+            </label>
+            <input id="profile-bend" class="form-range" type="range" min="-80" max="80" step="1" value="0">
+            <div class="scale text-small text-muted"><span>宽平边</span><span>抛物面</span><span>陡外壁</span></div>
+            <label class="between" for="profile-loss">
+              <span>削去的俯视面积</span>
+              <output id="profile-area" class="tabular-nums"></output>
+            </label>
+            <input id="profile-loss" class="form-range" type="range" min="0" max="300" step="1" value="100">
+          </div>
+        </div>
+        <p class="explain">如果外圈接近平坦，削掉它只会让水位降一点。沿着陡壁削掉同样大的俯视面积，断口就可能落到很低的位置。</p>
+        <p class="scope">这组圆勺的口径、深度和原容量都相同，原容量为 10 毫升。弧度变化时，实际用料也会变化。</p>
+      </section>
+
+      <section id="panel-tipping-point" aria-labelledby="title-tipping-point" hidden>
+        <h1 id="title-tipping-point">最佳角度突然跳了，汤也会突然变少吗？</h1>
+        <p class="guide">让左侧半径滑过 100%，再选「临界时转手腕」，从最左端慢慢拖到最右端。</p>
+        <div class="experiment">
+          <div id="spoon-tipping-point">
+            <div class="viz-row" role="group" aria-label="破损和转动">
+              <label class="form-check">
+                <input class="form-check-input" type="radio" name="tipping-mode" value="chip" checked>
+                <span class="form-check-label">逐渐削小左侧</span>
+              </label>
+              <label class="form-check">
+                <input class="form-check-input" type="radio" name="tipping-mode" value="tilt">
+                <span class="form-check-label">临界时转手腕</span>
+              </label>
+            </div>
+            <div class="scene">
+              <div>
+                <svg id="tipping-dish" role="img" aria-label="同一片勺面上的两个相交圆形区域，蓝色为汤在勺面上的投影"></svg>
+                <div class="key text-small">
+                  <span><i class="water"></i><span id="tipping-water"></span></span>
+                  <span><i class="limit"></i><span id="tipping-limit"></span></span>
+                </div>
+              </div>
+              <div class="readings tabular-nums" aria-live="polite">
+                <div class="reading"><span></span><output></output></div>
+                <div class="reading"><span></span><output></output></div>
+                <div class="reading"><span></span><output></output></div>
+              </div>
+            </div>
+            <div id="tipping-cut-panel">
+              <label class="control-label" for="tipping-cut">左侧半径相对右侧 <output id="tipping-ratio" class="tabular-nums"></output></label>
+              <input class="form-range" id="tipping-cut" type="range" min="0" max="200" step="1" value="100">
+              <div class="axis text-small text-muted"><span>左侧较大</span><span>两边等大</span><span>右侧较大</span></div>
+            </div>
+            <div id="tipping-sweep-panel" hidden>
+              <label class="control-label" for="tipping-sweep">从左侧盛满后转到 <output id="tipping-angle" class="tabular-nums"></output></label>
+              <input class="form-range" id="tipping-sweep" type="range" min="0" max="200" step="1" value="100">
+              <div class="axis text-small text-muted"><span>左侧</span><span>最窄处</span><span>右侧</span></div>
+            </div>
+          </div>
+        </div>
+        <p class="explain">两边一样大时，两种姿势都能装 10 毫升。哪边稍大，最佳姿势就偏向哪边，最大容量却是连续变化的。真正转过去时，经过最窄处只能留下约 1.30 毫升。</p>
+        <p class="scope">转腕演示的每个位置都按从左侧盛满后单程转到那里计算。途中洒出的汤无法自行补回。</p>
+      </section>
+
+      <section id="panel-sensitive-point" aria-labelledby="title-sensitive-point" hidden>
+        <h1 id="title-sensitive-point">只多一个小孔，开在哪里损失最大？</h1>
+        <p class="guide">在勺面上按住并拖动漏点，或点「定位最敏感点」。换一种初始缺口，看看漏点会不会跟着移动。</p>
+        <div class="experiment">
+          <div id="spoon-loss-map">
+            <div class="viz-row" role="group" aria-label="原有直线缺口的俯视面积">
+              <label class="form-check"><input type="radio" class="form-check-input" name="initial-loss" value="0"><span class="form-check-label">完整</span></label>
+              <label class="form-check"><input type="radio" class="form-check-input" name="initial-loss" value="1" checked><span class="form-check-label">缺 1/3</span></label>
+              <label class="form-check"><input type="radio" class="form-check-input" name="initial-loss" value="2"><span class="form-check-label">缺一半</span></label>
+            </div>
+            <div class="surface">
+              <canvas id="loss-raster" role="img" aria-label="俯视下的容量损失分布。颜色越深，在该点产生微孔后损失越大。可点选勺面。"></canvas>
+              <svg id="loss-shapes" aria-hidden="true"></svg>
+            </div>
+            <div class="key text-small">
+              <span>损失 0% <i class="gradient"></i> 93.75%</span>
+              <span><i class="point"></i>漏点</span>
+              <span><i class="edge"></i>最优汤面投影</span>
+            </div>
+            <div class="data tabular-nums" aria-live="polite">
+              <div>原有容量<output id="loss-before"></output></div>
+              <div>调整后剩余<output id="loss-after"></output></div>
+              <div>本次损失<output id="loss-rate"></output></div>
+            </div>
+            <div class="control">
+              <label for="loss-position">从<span id="loss-start"></span>向右 <output id="loss-percent" class="tabular-nums"></output></label>
+              <button class="btn" type="button" id="loss-best">定位最敏感点</button>
+            </div>
+            <input id="loss-position" type="range" class="form-range" min="0" max="1000" step="1" value="377">
+            <div class="ticks text-small text-muted"><span>左端</span><span>沿长轴移动</span><span>右端</span></div>
+          </div>
+        </div>
+        <p class="explain">有了小孔，汤面还得避开这个漏点。把勺子倾向一侧，有时能绕开它。原来就有缺口时，最怕漏的位置也会偏移。</p>
+        <p class="scope">假设再小的孔也会漏水，忽略表面张力。每种起始状态打孔前的最大容量都折算为 10 毫升。</p>
+      </section>
+
+      <section id="panel-rim-protection" aria-labelledby="title-rim-protection" hidden>
+        <h1 id="title-rim-protection">多留一圈平边，能保护里面的汤吗？</h1>
+        <p class="guide">在「完好」和「从外沿断掉 10%」之间切换，对照俯视图和下面的剖面。</p>
+        <div class="experiment">
+          <div id="guard-spoon-comparison">
+            <div class="controls" role="group" aria-label="同样的材料和容量，比较外沿平面断裂前后">
+              <label class="form-check">
+                <input name="guard-view" value="intact" type="radio" class="form-check-input">
+                <span class="form-check-label">完好</span>
+              </label>
+              <label class="form-check">
+                <input name="guard-view" value="chipped" type="radio" class="form-check-input" checked>
+                <span class="form-check-label">从外沿断掉 10%</span>
+              </label>
+            </div>
+            <div class="pair names"><span>浅圆锥勺</span><span>宽边半球勺</span></div>
+            <svg role="img" aria-label="左为浅圆锥勺，右为半球凹槽周围有一圈平边的勺子。上方俯视，下方是同一比例的中心剖面。"></svg>
+            <div class="pair tabular-nums" aria-live="polite">
+              <div><output id="guard-cone"></output><span class="text-small text-muted">口径 7.47 cm</span></div>
+              <div><output>10 mL</output><span class="text-small text-muted">外径 6.74 cm</span></div>
+            </div>
+            <div class="legend text-small">
+              <span><i style="background:var(--water)"></i>盛满的汤</span>
+              <span id="guard-missing"><i class="fine"></i>断掉的部分</span>
+              <span>每把勺面 44.54 cm²（完整时）</span>
+            </div>
+          </div>
+        </div>
+        <p class="explain">图中的断面切过浅圆锥勺的尖底，汤就漏光了。另一把勺子的平边足够宽，断片只带走了外圈材料，里面的半球仍能盛满。</p>
+        <p class="scope">两把勺子原本都能装 10 毫升，实际勺面面积相同。这里比较两种具体切法，宽边也会占用材料。</p>
+      </section>
+
+      <section id="panel-cut-angles" aria-labelledby="title-cut-angles" hidden>
+        <h1 id="title-cut-angles">同一把半球勺，切掉 10% 能差多少？</h1>
+        <p class="guide">每次都切去实际勺面面积的 10%。依次点击四种切法，比较调到最佳角度后还能留下多少汤。</p>
+        <div class="experiment">
+          <div id="spoon-cut-angles">
+            <div class="choice" role="group" aria-label="选择切面">
+              <button class="btn" type="button" data-cut="deep" aria-pressed="true">最深极限</button>
+              <button class="btn" type="button" data-cut="vertical" aria-pressed="false">竖切</button>
+              <button class="btn" type="button" data-cut="central" aria-pressed="false">过球心</button>
+              <button class="btn" type="button" data-cut="shallow" aria-pressed="false">最浅极限</button>
+            </div>
+            <div class="labels text-small">
+              <span><i class="swatch" style="border-top:4px solid var(--chip)"></i>切下的勺面</span>
+              <span><i class="swatch" style="border-top:2px dashed var(--foreground)"></i>断裂平面</span>
+              <span><i class="swatch" style="border-top:4px solid var(--water)"></i>最佳姿态的汤面</span>
+            </div>
+            <div class="view">
+              <div class="sketch">
+                <div>
+                  <svg data-bowl role="img" aria-label="半球勺中截面"></svg>
+                  <div class="detail tabular-nums" aria-live="polite">
+                    <span>保留 <strong><output data-volume></output></strong></span>
+                    <span class="text-small">倾斜 <output data-tilt></output></span>
+                  </div>
+                </div>
+                <div>
+                  <svg data-zoom role="img" aria-label="局部示意，斜向切面切过勺面凸起尖端，一刀切下两块分离的材料"></svg>
+                  <div class="text-small" style="text-align:center">带凸起的勺腹示意 · 一刀分出两块</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="explain">最深和最浅的两种极限下，分别能留下约 39% 和 85%。切掉的材料一样多，断口最低点的位置却相差很远。</p>
+        <p class="scope">切面须横穿原勺沿，两端的相切情形取极限。局部放大图说明单块断片的要求，若同一刀还削出分离的小片，这一刀就不计入。</p>
+        <a class="source" href="https://github.com/didiaodedick/spoon-geometry/blob/main/bounded-spoons.md">查看半球切法与尺寸限制 ↗</a>
+      </section>
+
+      <section id="panel-pareto" aria-labelledby="title-pareto" hidden>
+        <h1 id="title-pareto">效率从 99.99% 到 100%，会发生什么？</h1>
+        <p class="guide">拖动滑块，或在 99.99% 和 100% 之间切换。纵轴表示最不利的一刀之后，调整角度最多还能留下多少汤。</p>
+        <div class="experiment">
+          <div id="spoon-frontier">
+            <div id="retention-chart"></div>
+            <div class="curve-key text-small text-muted">
+              <span><i></i>最佳取舍</span>
+              <span><i style="border-top-style:dashed"></i>仍可改进</span>
+              <span>○ 左极限</span><span>● 实际端点</span>
+            </div>
+            <label class="control-label" for="efficiency-point">初始材料利用率 <output class="tabular-nums" id="efficiency-value"></output></label>
+            <input type="range" min="4000" max="10000" value="9000" step="1" class="form-range" id="efficiency-point">
+            <div class="presets" role="group" aria-label="比较接近和达到满效率的情形">
+              <button type="button" class="btn" data-efficiency="9999">99.99%</button>
+              <button type="button" class="btn" data-efficiency="10000">100%</button>
+            </div>
+            <div class="readouts tabular-nums" aria-live="polite">
+              <div class="column" style="--c:var(--viz-series-1)">
+                <div class="series-label"><span><i class="sample"></i>整块脱落的理论上限</span><output id="sup-rate"></output></div>
+                <svg class="sketch" id="spiral-figure" role="img" aria-label="带平面螺旋窄带的俯视示意，画面中缩短了窄带"></svg>
+                <div class="detail text-small text-muted" id="sup-geometry"></div>
+              </div>
+              <div class="column" style="--c:var(--viz-series-2)">
+                <div class="series-label"><span><i class="sample"></i>球冠加平边的最优值</span><output id="rim-rate"></output></div>
+                <svg class="sketch" id="bowl-figure" role="img" aria-label="半球加水平圆边的纵剖面"></svg>
+                <div class="detail text-small text-muted" id="rim-geometry"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="explain">用料相同，完整时装得越多，材料利用率越高。只要略低于 100%，模型就允许用极少材料改变哪些切法能让整块材料脱落。恰好 100% 时只能选半球，蓝线的极限和实际端点因此分开。</p>
+        <p class="scope">按实际面积切去 10%，切除侧必须连成一块。此图允许整圈脱落，未限定外径和最小带宽。蓝线给出研究草稿中的理论上确界，橙线只比较带同心平边的球冠。每种颜色的实线表示在这类设计中，想提高一项就得牺牲另一项。</p>
+        <a class="source" href="https://github.com/didiaodedick/spoon-geometry/blob/main/capacity-bounds.md">查看保留率曲线的推导 ↗</a>
+      </section>
+
+      <section id="panel-design-test" aria-labelledby="title-design-test" hidden>
+        <h1 id="title-design-test">一勺汤，最后能倒出多少？</h1>
+        <p class="guide">先选「舀满」，再试「碗底剩 5 毫米」。拖动途中和到嘴边的两个角度，看哪把勺子倒出的汤最多。</p>
+        <div class="experiment">
+          <div id="spoon-design-test">
+            <div class="modes" role="group" aria-label="舀汤场景">
+              <button class="btn" data-scoop="full" type="button" aria-pressed="true">舀满</button>
+              <button class="btn" data-scoop="five" type="button" aria-pressed="false">舀 5 毫升</button>
+              <button class="btn" data-scoop="thin" type="button" aria-pressed="false">碗底剩 5 毫米</button>
+            </div>
+            <div class="body">
+              <div class="settings tabular-nums">
+                <label class="form-label">
+                  <span class="desc"><span>路上勺尖朝下</span><output id="carry-degrees">10°</output></span>
+                  <input id="spoon-carry" class="form-range" type="range" min="0" max="20" step="1" value="10">
+                </label>
+                <label class="form-label">
+                  <span class="desc"><span>到嘴边倾到</span><output id="pour-degrees">30°</output></span>
+                  <input id="spoon-pour" class="form-range" type="range" min="20" max="45" step="1" value="30">
+                </label>
+              </div>
+              <div class="compare tabular-nums" aria-live="polite"></div>
+              <div class="note text-small text-muted">
+                <span><i class="symbol" style="border-top:5px solid var(--liquid)"></i>路上的汤</span>
+                <span><i class="symbol" style="border-top:1px dashed var(--metal)"></i>勺口平面</span>
+                <span>体积单位为毫升</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="explain">勺子越深，路上往往越能留住汤。到了嘴边，倒不出来的那部分也可能更多。碗底的汤很浅时，起初能舀到多少又会改变排名。</p>
+        <p class="scope">三把勺子用料相同，按同一比例绘制。数值来自缓慢倾斜的模拟，忽略晃动，实际使用表现还需实验验证。</p>
+        <a class="source" href="https://github.com/didiaodedick/spoon-geometry/blob/main/spoon-designs.md">查看勺子的尺寸与计算依据 ↗</a>
+      </section>
+      <nav class="stepper" aria-label="翻页">
+        <a id="previous"></a>
+        <a id="next"></a>
+      </nav>
+      <footer class="sources">
+        <span>研究草稿 · AI 辅助推导与绘图 · 待同行评审</span>
+        <a href="https://github.com/didiaodedick/spoon-geometry/issues">反馈与讨论 ↗</a>
+      </footer>
+    </main>
+  </div>
+  <script>
+    "use strict";
+    // 缺口与容量
+    document.getElementById("panel-capacity").addEventListener("showfigure", () => {
+      const root = document.getElementById("spoon-depth-model");
+      const diagram = root.querySelector("svg");
+      const loss = root.querySelector("#spoon-loss");
+      const lift = root.querySelector("#spoon-lift");
+      const part = root.querySelector("#spoon-part");
+      const outputs = root.querySelectorAll(".metric output");
+      const bars = root.querySelectorAll(".track div");
+
+      // In scaled ellipse coordinates the piece removed is a circular segment.
+      function cutDistance(fraction) {
+        if (fraction === 0) return 1;
+        if (fraction === 0.5) return 0;
+        let low = 0, high = 1;
+        for (let i = 0; i < 44; i++) {
+          const q = (low + high) / 2;
+          const segment = (Math.acos(q) - q * Math.sqrt(1 - q*q)) / Math.PI;
+          if (segment > fraction) low = q;
+          else high = q;
+        }
+        return (low + high) / 2;
+      }
+
+      function percent(value) {
+        if (value === 0) return "0%";
+        if (value < 0.0001) return "<0.01%";
+        return Number((value * 100).toFixed(value < 0.01 ? 2 : 1)) + "%";
+      }
+
+      function draw() {
+        const fraction = loss.valueAsNumber / 300;
+        const q = cutDistance(fraction);
+        const depth = 0.4, breadth = 0.6;
+        // The tilted position puts the lowest cut point level with the opposite rim.
+        const angle = lift.checked ? Math.atan(depth * (1 - q)) : 0;
+        const cos = Math.cos(angle), sin = Math.sin(angle);
+        const end = lift.checked ? 1 : q;
+        const radius = (q + end) / 2;
+        const ratios = [1 - fraction, radius ** 2 / cos, radius ** 4];
+        part.textContent = loss.valueAsNumber === 100 ? "1/3" : percent(fraction);
+        loss.setAttribute("aria-valuetext", percent(fraction));
+        outputs.forEach((output, i) => {
+          output.textContent = percent(ratios[i]);
+          bars[i].style.width = (100 * ratios[i]) + "%";
+        });
+
+        const width = diagram.clientWidth;
+        if (width < 50) return;
+        const scale = (width - 48) / 2.94;
+        const center = 42 + scale;
+        const base = 6 + 0.76 * scale;
+        const plan = 8 + 1.56 * scale;
+        const height = Math.ceil(plan + breadth * scale + 6);
+        diagram.setAttribute("viewBox", "0 0 " + width + " " + height);
+        diagram.setAttribute("height", height);
+        const x = (u,z) => center + scale * (u*cos + z*sin);
+        const y = (u,z) => base + scale * (u*sin - z*cos);
+        const side = (u,z) => x(u,z) + " " + y(u,z);
+        function curve(a,b) {
+          return "M " + side(a,depth*a*a) + " Q " + side((a+b)/2,depth*a*b) + " " + side(b,depth*b*b);
+        }
+        const left = x(-q, depth*q*q), right = x(end,depth*end*end);
+        const level = y(-q, depth*q*q);
+        const rim = x(-q,depth);
+        const dy = scale * breadth * Math.sqrt(1 - q*q);
+        const top = rim + " " + (plan - dy);
+        const bottom = rim + " " + (plan + dy);
+        const axis = scale*cos + " " + scale*breadth;
+        const edge = "Q " + (2*left-rim) + " " + plan + " " + top;
+        const silhouette = q === 1
+          ? '<ellipse cx="' + center + '" cy="' + plan + '" rx="' + scale + '" ry="' + scale*breadth + '"/>'
+          : '<path d="M ' + top + ' A ' + axis + ' 0 1 1 ' + bottom + ' ' + edge + ' Z"/>';
+        const missing = fraction === 0 ? "" :
+          '<path d="' + curve(-1,-q) + ' M ' + top + ' A ' + axis + ' 0 0 0 ' + bottom + '" stroke="var(--steel)" stroke-dasharray="4 4" fill="none"/>';
+        const marker = (cx,cy) => '<circle cx="' + cx + '" cy="' + cy + '" r="3.5" fill="var(--break)"/>';
+        const farMarkers = lift.checked && fraction > 0 ? marker(right,level) + marker(right,plan) : "";
+        const handleStart = x(0.93,depth);
+        const handleEnd = x(1.76,depth);
+        const handleSize = 0.095 * scale;
+        diagram.innerHTML = `
+          <g fill="var(--muted-foreground)" font-size="12">
+            <text x="1" y="${base - scale*0.12}">纵剖</text>
+            <text x="1" y="${plan+4}">俯视</text>
+          </g>
+          ${missing}
+          <path d="M ${side(1,depth)} L ${side(1.76,depth+0.055)}" stroke="var(--steel)" stroke-width="5" stroke-linecap="round"/>
+          <path d="${curve(-q,end)} Z" fill="var(--liquid)" fill-opacity=".56"/>
+          <path d="M ${left} ${level} H ${right}" stroke="var(--liquid)" stroke-width="2"/>
+          <path d="${curve(-q,1)}" fill="none" stroke="var(--steel)" stroke-width="3.2" stroke-linecap="round"/>
+          <line x1="${left}" y1="${level}" x2="${left}" y2="${plan}" stroke="var(--break)" stroke-dasharray="2 4" opacity=".7"/>
+          <g fill="var(--metal)" stroke="var(--steel)" stroke-width="1.3">
+            <rect x="${handleStart}" y="${plan-handleSize}" width="${handleEnd-handleStart}" height="${2*handleSize}" rx="${handleSize}"/>
+            ${silhouette}
+          </g>
+          <ellipse cx="${(left+right)/2}" cy="${plan}" rx="${(right-left)/2}" ry="${radius*breadth*scale}" fill="var(--liquid)" fill-opacity=".68"/>
+          ${fraction > 0 ? '<path d="M ' + bottom + ' ' + edge + '" stroke="var(--break)" stroke-width="2" fill="none"/>' : ""}
+          ${marker(left,level)}${marker(left,plan)}${farMarkers}`;
+      }
+
+      loss.addEventListener("input", draw);
+      lift.addEventListener("change", draw);
+      draw();
+      new ResizeObserver(draw).observe(diagram);
+    }, { once: true });
+
+    // 最佳倾角
+    document.getElementById("panel-optimum").addEventListener("showfigure", () => {
+      const root = document.getElementById("spoon-optimum");
+      const get = id => root.querySelector("#spoon-" + id);
+      const loss = get("missing"), rotation = get("rotation"), auto = get("auto");
+      const plan = get("xy"), side = get("xz");
+      const [slice, ring] = root.querySelectorAll('input[name="spoon-trim"]');
+      const depth = 0.4;
+      const degree = Math.PI / 180;
+
+      function cutCoordinate(fraction) {
+        if (fraction === 0 || fraction === 1) return 2*fraction-1;
+        if (fraction === 0.5) return 0;
+        let lo = -1, hi = 1;
+        for (let i=0; i<48; i++) {
+          const x = (lo+hi)/2;
+          const area = (Math.acos(-x) + x*Math.sqrt(1-x*x))/Math.PI;
+          if (area < fraction) lo = x;
+          else hi = x;
+        }
+        return (lo+hi)/2;
+      }
+      function percent(value) {
+        if (value <= 0) return "0%";
+        if (value < 0.0001) return "<0.01%";
+        return Number((100*value).toFixed(value < 0.01 ? 2 : 1)) + "%";
+      }
+      const dot = (x,y) => '<circle cx="' + x + '" cy="' + y + '" r="3.6" fill="var(--spill)"/>';
+      const lostStyle = 'fill="none" stroke="var(--ghost)" stroke-width="1.4" stroke-dasharray="4 4"';
+
+      function render() {
+        const f = loss.valueAsNumber / 300;
+        const right = ring.checked ? Math.sqrt(1-f) : 1;
+        const left = ring.checked ? -right : cutCoordinate(f);
+        const optimum = Math.atan(depth*(left+right));
+        const angle = auto.checked ? optimum : rotation.valueAsNumber*degree;
+        if (auto.checked) rotation.value = (angle/degree).toFixed(1);
+        // The liquid projects onto a disk centered at u in normalized coordinates.
+        const u = Math.tan(angle)/(2*depth);
+        const r = Math.max(0, Math.min(u-left, right-u));
+        const bestR = (right-left)/2;
+        const spillLeft = r>0 && u-left <= right-u+1e-10;
+        const spillRight = r>0 && right-u <= u-left+1e-10;
+        const fractionLabel = loss.valueAsNumber===100 ? "1/3" : percent(f);
+        get("pct").textContent = fractionLabel;
+        get("degrees").textContent = (angle/degree).toFixed(1) + "°";
+        get("best").textContent = f===1 ? "任意" : (optimum/degree).toFixed(1) + "°";
+        get("now").textContent = percent(r**4);
+        get("max").textContent = percent(bestR**4);
+        loss.setAttribute("aria-valuetext", percent(f));
+        rotation.setAttribute("aria-valuetext", get("degrees").textContent);
+
+        const pw = plan.clientWidth, sw = side.clientWidth;
+        if (pw < 50 || sw < 60) return;
+        const height = Math.ceil(Math.min(pw+10, 280));
+        for (const svg of [side, plan]) {
+          svg.setAttribute("height", height);
+          svg.setAttribute("viewBox", "0 0 " + svg.clientWidth + " " + height);
+        }
+        const mid = height/2, s = Math.min(mid-10,pw/2-7);
+        const px = t => pw/2+s*t;
+        const circle = (c,rad) => '<circle cx="' + px(c) + '" cy="' + mid + '" r="' + s*rad + '"/>';
+        let existing = circle(0,right);
+        let lost = ring.checked && f>0 ? circle(0,1) : "";
+        if (slice.checked && f>0) {
+          const span = s*Math.sqrt(1-left*left);
+          const start = px(left) + " " + (mid-span);
+          const end = px(left) + " " + (mid+span);
+          const arc = "M " + start + " A " + s + " " + s + " 0 ";
+          lost = f===1 ? circle(0,1) : '<path d="' + arc + (left>0?1:0) + ' 0 ' + end + '"/>';
+          existing = f===1 ? "" : '<path d="' + arc + (left<0?1:0) + ' 1 ' + end + ' Z"/>';
+        }
+        plan.innerHTML = `
+          <g ${lostStyle}>${lost}</g>
+          <g fill="var(--enamel)" stroke="var(--steel)" stroke-width="1.5">${existing}</g>
+          <g fill="var(--soup)" fill-opacity=".65">${circle(u,r)}</g>
+          ${spillLeft ? dot(px(left),mid) : ""}
+          ${spillRight ? dot(px(right),mid) : ""}`;
+
+        const sin = Math.sin(angle), cos = Math.cos(angle);
+        const scale = Math.min((sw-18)/2, (height-18)/1.34);
+        const sx = (t,z=depth*t*t) => sw/2 + scale*(t*cos+(z-depth)*sin);
+        const lowPoint = Math.min(1,u);
+        const verticalMid = (-sin-depth*cos+lowPoint*sin-depth*lowPoint*lowPoint*cos)/2;
+        const sy = (t,z=depth*t*t) => mid + scale*(t*sin-z*cos-verticalMid);
+        const pair = (t,z) => sx(t,z) + " " + sy(t,z);
+        function parabola(a,b) {
+          return "M " + pair(a) + " Q " + pair((a+b)/2,depth*a*b) + " " + pair(b);
+        }
+        const water = r>0 ? `
+          <path d="${parabola(u-r,u+r)} Z" fill="var(--soup)" fill-opacity=".54"/>
+          <path d="M ${pair(u-r)} H ${sx(u+r)}" stroke="var(--soup)" stroke-width="2.2"/>` : "";
+        side.innerHTML = `
+          <path d="${parabola(-1,left)} ${parabola(right,1)}" ${lostStyle}/>
+          ${water}
+          <path d="${parabola(left,right)}" fill="none" stroke="var(--steel)" stroke-linecap="round" stroke-width="3.5"/>
+          ${spillLeft ? dot(sx(left),sy(left)) : ""}
+          ${spillRight ? dot(sx(right),sy(right)) : ""}`;
+      }
+
+      root.addEventListener("input", event => {
+        if (event.target === rotation) auto.checked = false;
+        render();
+      });
+      render();
+      new ResizeObserver(render).observe(root);
+    }, { once: true });
+
+    // 勺壁的弧度
+    document.getElementById("panel-profile").addEventListener("showfigure", () => {
+      const root = document.getElementById("spoon-profile-demo");
+      const get = key => root.querySelector("#profile-" + key);
+      const bend = get("bend"), loss = get("loss"), svg = get("section");
+
+      function render() {
+        const lambda = 10 ** (bend.valueAsNumber/20);
+        const fraction = loss.valueAsNumber/300;
+        const area = 1 - fraction;
+        const cutoff = Math.sqrt(area);
+        const denominator = t => Math.sqrt((2*t-1)**2 + 4*lambda*t*(1-t));
+        // t is enclosed area divided by original plan area. Complementary
+        // heights sum to one, preserving original volume for every profile.
+        function height(t) {
+          return (1+(2*t-1)/denominator(t))/2;
+        }
+        const d = denominator(area);
+        const retained = area * (d+2*area-1) / (d*(d+1));
+        function amount(value, digits, maximum) {
+          if (value<=0) return "0";
+          if (value>=maximum) return String(maximum);
+          const unit = 10**(-digits);
+          if (value<unit) return "<" + unit;
+          if (value>maximum-unit) return ">" + (maximum-unit).toFixed(digits);
+          return value.toFixed(digits);
+        }
+        get("ml").textContent = amount(retained*10,3,10);
+        get("fraction").textContent = amount(retained*100,2,100) + "%";
+        get("lambda").textContent = "λ = " + Number(lambda.toPrecision(3));
+        get("area").textContent = loss.valueAsNumber===100 ? "1/3" : Number((fraction*100).toFixed(1)) + "%";
+        loss.setAttribute("aria-valuetext",get("area").textContent);
+        bend.setAttribute("aria-valuetext",get("lambda").textContent);
+
+        const width = svg.clientWidth;
+        if (!width) return;
+        const radius = Math.min(width/2-12,324);
+        const depth = 0.54*radius;
+        const top = 14, bottom = top+depth;
+        const x = r => width/2 + r*radius;
+        const y = r => bottom-depth*height(r*r);
+        const fullHeight = Math.ceil(bottom+10);
+        svg.setAttribute("height",fullHeight);
+        svg.setAttribute("viewBox","0 0 " + width + " " + fullHeight);
+
+        // Adaptive sampling also resolves the thin lip and deep central depression.
+        function trace(a,b) {
+          const points = [];
+          function segment(l,r,levels) {
+            if (levels>0 && (r-l)*radius>0.08 && (Math.abs(y(r)-y(l))>1.5 || (r-l)*radius>4)) {
+              const m = (l+r)/2;
+              segment(l,m,levels-1);
+              segment(m,r,levels-1);
+              return;
+            }
+            points.push(x(r).toFixed(3) + " " + y(r).toFixed(3));
+          }
+          points.push(x(a) + " " + y(a));
+          segment(a,b,16);
+          return "M " + points.join(" L ");
+        }
+        const kept = trace(-cutoff,cutoff);
+        const left = trace(-1,-cutoff), right = trace(cutoff,1);
+        const lip = y(cutoff);
+        const marker = sign => '<circle cx="' + x(sign*cutoff) + '" cy="' + lip + '" r="4" fill="var(--cut)"/>';
+        svg.innerHTML = `
+          <path d="${trace(-1,1)} Z" fill="var(--water)" fill-opacity=".1"/>
+          <path d="M ${x(-1)} ${top} H ${x(1)}" stroke="var(--water)" stroke-opacity=".38" stroke-width="1.2"/>
+          <path d="${kept} Z" fill="var(--water)" fill-opacity=".58"/>
+          <path d="M ${x(-cutoff)} ${lip} H ${x(cutoff)}" stroke="var(--water)" stroke-width="2"/>
+          <path d="${left} ${right}" fill="none" stroke="var(--lost)" stroke-width="2" stroke-dasharray="5 4"/>
+          <path d="${kept}" fill="none" stroke="var(--line)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          ${area>0 && area<1 ? marker(-1)+marker(1) : ""}`;
+      }
+
+      root.addEventListener("input", render);
+      render();
+      new ResizeObserver(render).observe(root);
+    }, { once: true });
+
+    // 角度突变
+    document.getElementById("panel-tipping-point").addEventListener("showfigure", () => {
+      const root = document.getElementById("spoon-tipping-point");
+      const get = key => root.querySelector("#tipping-" + key);
+      const [chip,tilt] = root.querySelectorAll('input[name="tipping-mode"]');
+      const cut = get("cut"), sweep = get("sweep"), svg = get("dish");
+      const readings = root.querySelectorAll(".reading");
+      const ml = v => Number(v.toFixed(3)) + " mL";
+      const degrees = x => Number((Math.atan(x/4)*180/Math.PI).toFixed(1)) + "°";
+      function metrics(rows) {
+        rows.forEach(([label,value],i) => {
+          readings[i].querySelector("span").textContent = label;
+          readings[i].querySelector("output").textContent = value;
+        });
+      }
+      function render() {
+        get("cut-panel").hidden = tilt.checked;
+        get("sweep-panel").hidden = chip.checked;
+        const separation = 1.6;
+        const leftR = tilt.checked ? 1 : (1100-cut.valueAsNumber)/1000;
+        const neckX = (leftR**2-1+separation**2)/(2*separation);
+        const neckY = Math.sqrt(leftR**2-neckX**2);
+        const winningX = leftR>=1 ? 0 : separation;
+        const x = tilt.checked ? separation*sweep.valueAsNumber/200 : winningX;
+        // For centers on the segment, the two junctions are the closest exposed edges.
+        const capacityR = Math.hypot(x-neckX,neckY);
+        const heldR = tilt.checked && x>neckX ? neckY : capacityR;
+        if (tilt.checked) {
+          get("angle").textContent = degrees(x);
+          sweep.setAttribute("aria-valuetext", degrees(x));
+          get("water").textContent = "剩余的汤";
+          get("limit").textContent = "当前盛满范围";
+          const held = 10*heldR**4;
+          metrics([["此时容量",ml(10*capacityR**4)],["实际剩余",ml(held)],["已洒出",ml(10-held)]]);
+        } else {
+          get("ratio").textContent = (leftR*100).toFixed(1)+"%";
+          cut.setAttribute("aria-valuetext",get("ratio").textContent);
+          get("water").textContent = leftR===1 ? "平放" : "最佳姿势";
+          get("limit").textContent = leftR===1 ? "并列最优" : "另一种姿势";
+          const best = leftR===1 ? "0° 或 "+degrees(separation) : degrees(x);
+          metrics([["平放容量",ml(10*leftR**4)],["右倾容量",ml(10)],["最佳角度",best]]);
+        }
+        const width = svg.clientWidth;
+        if (width<50) return;
+        const scale = Math.min(144,(width-20)/3.7);
+        const mid = 1.10*scale+10;
+        const height = Math.ceil(2*mid);
+        const px = u => width/2+(u-0.75)*scale;
+        const cx = px(neckX), dy = scale*neckY;
+        const left = scale*leftR;
+        const outline = "M " + cx + " " + (mid-dy) + " A " + left + " " + left + " 0 1 0 " + cx + " " + (mid+dy)
+          + " A " + scale + " " + scale + " 0 1 0 " + cx + " " + (mid-dy) + " Z";
+        const guideX = tilt.checked ? x : separation-winningX;
+        const guideRadius = tilt.checked ? capacityR : (guideX===0 ? leftR : 1);
+        svg.setAttribute("height",height);
+        svg.setAttribute("viewBox","0 0 "+width+" "+height);
+        svg.innerHTML = `
+          <path d="${outline}" fill="var(--face)" stroke="var(--wall)" stroke-width="2"/>
+          <circle cx="${px(x)}" cy="${mid}" r="${heldR*scale}" fill="var(--soup)" fill-opacity=".61"/>
+          <circle cx="${px(guideX)}" cy="${mid}" r="${guideRadius*scale}" stroke="var(--outline)" fill="none" stroke-dasharray="5 4" stroke-width="1.7"/>
+          <path d="M ${cx} ${mid-dy} v ${2*dy}" stroke="var(--neck)" stroke-width="1.4" stroke-dasharray="3 4"/>
+          <circle cx="${cx}" cy="${mid-dy}" r="3.6" fill="var(--neck)"/>
+          <circle cx="${cx}" cy="${mid+dy}" r="3.6" fill="var(--neck)"/>`;
+      }
+
+      root.addEventListener("input", render);
+      render();
+      new ResizeObserver(render).observe(root);
+    }, { once: true });
+
+    // 最怕漏在哪里
+    document.getElementById("panel-sensitive-point").addEventListener("showfigure", () => {
+      const root = document.getElementById("spoon-loss-map");
+      const get = key => root.querySelector("#loss-"+key);
+      const options = [...root.querySelectorAll('input[name="initial-loss"]')];
+      const canvas = get("raster"), overlay = get("shapes"), slider = get("position");
+      const ctx = canvas.getContext("2d");
+      // Normalize the ellipse to a unit disk. A straight cut retains x >= -q.
+      const cuts = [1,0.26493208460277673,0];
+      let mode = 1, q = cuts[mode], baseRadius = (1+q)/2;
+      let px = 0, py = 0;
+      let a, b, cx, cy;
+
+      function bestDisk(x,y) {
+        const d = Math.hypot(x,y);
+        const slack = q+(1-q)*x-d*d;
+        if (slack<=0) return {r:baseRadius,x:1-baseRadius,y:0};
+        // If the opposite circle of the full spoon clears the cut, it is optimal.
+        const r = (1+d)/2;
+        const center = d>0 ? -(1-r)*x/d : 1-r;
+        if (q===1 || center>=r-q) return {r,x:center,y:d>0 ? -(1-r)*y/d : 0};
+        // With all three contacts, the center is (radius-q, ±k), and
+        // k² = (1-radius)² - (radius-q)² = (1-q)(1+q-2*radius).
+        const k = slack/(Math.abs(y)+Math.sqrt(y*y+(1+x)*slack/(1-q)));
+        const radius = baseRadius-k*k/(2*(1-q));
+        return {r:radius,x:radius-q,y:y>0 ? -k : k};
+      }
+      function paint() {
+        const w = canvas.clientWidth;
+        if (w<90) return;
+        a = Math.min((w-24)/2.68,230);
+        b = 0.60*a;
+        cx = w/2-0.31*a;
+        cy = b+10;
+        const h = Math.ceil(2*cy);
+        const scale = Math.min(2,window.devicePixelRatio || 1);
+        canvas.width = Math.round(w*scale);
+        canvas.height = Math.round(h*scale);
+        canvas.style.height = h+"px";
+        overlay.setAttribute("viewBox","0 0 "+w+" "+h);
+        const layer = ctx.createImageData(canvas.width,canvas.height);
+        for (let row=0; row<canvas.height; row++) {
+          const y = ((row+0.5)/scale-cy)/b;
+          if (Math.abs(y)>1) continue;
+          const half = Math.sqrt(1-y*y);
+          const start = Math.max(0,Math.ceil((cx-a*Math.min(q,half))*scale-0.5));
+          const end = Math.floor((cx+a*half)*scale-0.5);
+          for (let col=start;col<=end;col++) {
+            const x = ((col+0.5)/scale-cx)/a;
+            const remaining = bestDisk(x,y).r/baseRadius;
+            layer.data[4*(row*canvas.width+col)+3] = 255*(1-remaining**4);
+          }
+        }
+        ctx.putImageData(layer,0,0);
+        ctx.globalCompositeOperation = "source-in";
+        ctx.fillStyle = getComputedStyle(canvas).color;
+        ctx.fillRect(0,0,canvas.width,canvas.height);
+        ctx.globalCompositeOperation = "destination-over";
+        ctx.fillStyle = getComputedStyle(canvas.parentElement).color;
+        ctx.beginPath();
+        ctx.ellipse(cx*scale,cy*scale,a*scale,b*scale,0,-Math.acos(-q),Math.acos(-q));
+        ctx.fill();
+        ctx.globalCompositeOperation = "source-over";
+        showPoint();
+      }
+      function showPoint() {
+        const disk = bestDisk(px,py);
+        const remaining = (disk.r/baseRadius)**4;
+        const portion = (px+q)/(1+q);
+        get("before").textContent = "10 mL";
+        get("after").textContent = Number((remaining*10).toFixed(3))+" mL";
+        get("rate").textContent = ((1-remaining)*100).toFixed(2)+"%";
+        get("start").textContent = mode===0 ? "左端" : "断口";
+        get("percent").textContent = (portion*100).toFixed(1)+"%";
+        slider.value = Math.round(portion*1000);
+        slider.setAttribute("aria-valuetext",get("percent").textContent);
+        if (!a) return;
+        const edgeX = cx-a*q, offset = b*Math.sqrt(1-q*q);
+        const cut = mode===0 ? "" : `
+          <path d="M ${edgeX} ${cy-offset} V ${cy+offset}" stroke="var(--ink)" stroke-width="2"/>
+          <path d="M ${edgeX} ${cy-offset} A ${a} ${b} 0 0 0 ${edgeX} ${cy+offset}" stroke="var(--ink)" stroke-dasharray="4 5"/>
+          <path d="M ${edgeX} ${cy-offset} A ${a} ${b} 0 1 1 ${edgeX} ${cy+offset}" stroke="var(--ink)"/>`;
+        overlay.innerHTML = `
+          <g fill="none" stroke-width="1.3">
+            <path d="M ${cx+0.99*a} ${cy-0.14*b} H ${cx+1.54*a} a ${0.14*b} ${0.14*b} 0 0 1 0 ${0.28*b} H ${cx+0.99*a}" stroke="var(--ink)" fill="var(--low)"/>
+            ${mode===0 ? '<ellipse cx="'+cx+'" cy="'+cy+'" rx="'+a+'" ry="'+b+'" stroke="var(--ink)"/>' : cut}
+            <ellipse cx="${cx+a*disk.x}" cy="${cy+b*disk.y}" rx="${a*disk.r}" ry="${b*disk.r}" stroke="var(--background)" stroke-width="3.4"/>
+            <ellipse cx="${cx+a*disk.x}" cy="${cy+b*disk.y}" rx="${a*disk.r}" ry="${b*disk.r}" stroke="var(--safe)" stroke-dasharray="5 3" stroke-width="2"/>
+          </g>
+          <circle cx="${cx+a*px}" cy="${cy+b*py}" r="5.6" fill="var(--foreground)" stroke="var(--background)" stroke-width="2"/>`;
+      }
+      function pinpoint() {
+        px = Math.max(0,Math.sqrt(2*(1-q))-1);
+        py = 0;
+        showPoint();
+      }
+      function setCut(value) {
+        mode = value;
+        q = cuts[mode];
+        baseRadius = (1+q)/2;
+        options[mode].checked = true;
+      }
+
+      function select(event){
+        const box = canvas.getBoundingClientRect();
+        const x = (event.clientX-box.left-cx)/a;
+        const y = (event.clientY-box.top-cy)/b;
+        if (x < -q || x*x+y*y>1) return;
+        px=x; py=y;
+        showPoint();
+      }
+      canvas.addEventListener("pointerdown",event => {
+        canvas.setPointerCapture(event.pointerId);
+        select(event);
+      });
+      canvas.addEventListener("pointermove",event => {
+        if (canvas.hasPointerCapture(event.pointerId)) select(event);
+      });
+
+      options.forEach((option,i) => option.addEventListener("change",() => {
+        setCut(i);
+        pinpoint();
+        paint();
+      }));
+      slider.addEventListener("input",() => {
+        px = (1+q)*slider.valueAsNumber/1000-q;
+        py = 0;
+        showPoint();
+      });
+      get("best").addEventListener("click",pinpoint);
+      setCut(options.findIndex(option => option.checked));
+      pinpoint();
+      paint();
+      new ResizeObserver(paint).observe(canvas);
+      window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", paint);
+    }, { once: true });
+
+    // 宽边的作用
+    document.getElementById("panel-rim-protection").addEventListener("showfigure", () => {
+      const root = document.getElementById("guard-spoon-comparison");
+      const chipped = root.querySelector('input[value="chipped"]');
+      const svg = root.querySelector("svg");
+      // In units of the well radius, the cone has lateral area 5π and volume 2π/3.
+      const coneRadius = 2.217654957537725;
+      const coneDepth = 2/(coneRadius*coneRadius);
+      // The outer segment of the flat rim must have area π/2.
+      const chord = 1.269409187952824;
+      function draw() {
+        const width = svg.clientWidth;
+        if (width<80) return;
+        const cut = chipped.checked;
+        const s = Math.min(58,(width/2-22)/(2*coneRadius));
+        const a = s*coneRadius, h = s*coneDepth;
+        const left = width/4-1.5, right = 3*width/4+1.5;
+        const y = a+8, profile = 2*a+30;
+        const height = Math.ceil(profile+s+9);
+        svg.setAttribute("height",height);
+        svg.setAttribute("viewBox","0 0 "+width+" "+height);
+        const dx = a*Math.cos(Math.PI/10), dy = a*Math.sin(Math.PI/10);
+        const edge = right + chord*s;
+        const reach = Math.sqrt(4-chord*chord)*s;
+        const coneArc = "M " + (left+dx) + " " + (y-dy) + " A " + a + " " + a + " 0 0 1 " + (left+dx) + " " + (y+dy);
+        const rimArc = "M " + edge + " " + (y-reach) + " A " + (2*s) + " " + (2*s) + " 0 0 1 " + edge + " " + (y+reach);
+        const walls = cut ? `
+          <path d="M ${left+dx} ${y-dy} A ${a} ${a} 0 1 0 ${left+dx} ${y+dy} L ${left} ${y} Z"/>
+          <path d="M ${edge} ${y-reach} A ${2*s} ${2*s} 0 1 0 ${edge} ${y+reach} Z"/>` : `
+          <circle cx="${left}" cy="${y}" r="${a}"/>
+          <circle cx="${right}" cy="${y}" r="${2*s}"/>`;
+        const removed = cut ? `
+          <g fill="var(--chip)" fill-opacity=".13">
+            <path d="${coneArc} L ${left} ${y} Z"/>
+            <path d="${rimArc} Z"/>
+          </g>
+          <g fill="none" stroke="var(--chip)" stroke-width="1.7" stroke-dasharray="4 4">
+            <path d="${coneArc} ${rimArc}"/>
+            <path d="M ${left} ${profile+h} L ${left+a} ${profile} M ${edge} ${profile} H ${right+2*s}"/>
+          </g>` : "";
+        const filledCone = cut ? "" : `
+          <circle cx="${left}" cy="${y}" r="${a}" fill="var(--water)" fill-opacity=".57"/>
+          <path d="M ${left-a} ${profile} L ${left} ${profile+h} L ${left+a} ${profile} Z" fill="var(--water)" fill-opacity=".57"/>
+          <path d="M ${left-a} ${profile} H ${left+a}" stroke="var(--water)" stroke-width="2"/>`;
+        const cup = "M " + (right-s) + " " + profile + " A " + s + " " + s + " 0 0 0 " + (right+s) + " " + profile;
+        svg.innerHTML = `
+          <g stroke="var(--wall)" fill="var(--surface)" stroke-width="1.4">${walls}</g>
+          ${removed}
+          ${filledCone}
+          <circle cx="${right}" cy="${y}" r="${s}" fill="var(--water)" fill-opacity=".57" stroke="var(--wall)" stroke-width="1.2"/>
+          <path d="${cup} Z" fill="var(--water)" fill-opacity=".57"/>
+          <path d="M ${right-s} ${profile} H ${right+s}" stroke="var(--water)" stroke-width="2"/>
+          <g stroke="var(--wall)" stroke-width="2.7" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M ${left-a} ${profile} L ${left} ${profile+h} ${cut ? "" : "L "+(left+a)+" "+profile}"/>
+            <path d="M ${right-2*s} ${profile} H ${right-s} ${cup} H ${cut ? edge : right+2*s}"/>
+          </g>`;
+        root.querySelector("#guard-cone").textContent = cut ? "0 mL" : "10 mL";
+        root.querySelector("#guard-missing").style.display = cut ? "inline-flex" : "none";
+      }
+
+      root.addEventListener("change", draw);
+      draw();
+      new ResizeObserver(draw).observe(svg);
+    }, { once: true });
+
+    // 半球的四种切法
+    document.getElementById("panel-cut-angles").addEventListener("showfigure", () => {
+      const root=document.getElementById('spoon-cut-angles');
+      const bowl=root.querySelector('[data-bowl]');
+      const zoom=root.querySelector('[data-zoom]');
+      const cuts={
+        deep:{angle:2*Math.acos(.9),at:1},
+        vertical:{angle:Math.acos(.8),at:.8},
+        central:{angle:.1*Math.PI,at:0},
+        shallow:{angle:2*Math.asin(.1),at:-1}
+      };
+      const buttons=Array.from(root.querySelectorAll('button'));
+      let key='deep';
+      function tag(name,attrs,content=''){
+        const item=document.createElementNS('http://www.w3.org/2000/svg',name);
+        for(const [k,v] of Object.entries(attrs))item.setAttribute(k,String(v));
+        if(content)item.textContent=content;
+        return item;
+      }
+      const line=(x1,y1,x2,y2,stroke,sw=1,dash='')=>tag('line',{x1,y1,x2,y2,stroke,'stroke-width':sw,'stroke-dasharray':dash});
+      const label=(x,y,content,anchor='middle')=>tag('text',{x,y,'text-anchor':anchor},content);
+      const curve=(d,stroke,sw,fill='none')=>tag('path',{d,fill,stroke,'stroke-width':sw,'stroke-linecap':'round','stroke-linejoin':'round'});
+      function draw(){
+        const w=bowl.clientWidth;
+        if(!w)return;
+        const {angle,at}=cuts[key];
+        const r=Math.min((w-44)/2,192);
+        const h=Math.ceil(r+55),cx=w/2,y=34,l=cx-r,rx=cx+r;
+        const px=cx+r*Math.cos(angle),py=y+r*Math.sin(angle),ix=cx+r*at;
+        const sin=Math.sin(angle/2);
+        const ratio=1-1.5*sin+.5*sin**3;
+        root.querySelector('[data-volume]').value=(100*ratio).toFixed(2)+'%';
+        root.querySelector('[data-tilt]').value=(90*angle/Math.PI).toFixed(2)+'°';
+        bowl.setAttribute('height',h);
+        bowl.setAttribute('viewBox','0 0 '+w+' '+h);
+        bowl.replaceChildren();
+        const arc='M '+px+' '+py+' A '+r+' '+r+' 0 0 1 '+l+' '+y;
+        const tint='color-mix(in srgb,var(--water) 22%,var(--background))';
+        bowl.append(curve(arc+' Z','none',0,tint));
+        bowl.append(line(l,y,rx,y,'var(--soft)',1.1,'2 3'),label(cx,17,'原勺口'));
+        bowl.append(line(l,y,px,py,'var(--water)',3.2));
+        bowl.append(curve(arc,'var(--foreground)',3.5));
+        bowl.append(curve('M '+rx+' '+y+' A '+r+' '+r+' 0 0 1 '+px+' '+py,'var(--chip)',5));
+        const length=Math.hypot(px-ix,py-y),vx=13*(px-ix)/length,vy=13*(py-y)/length;
+        bowl.append(line(ix-vx,y-vy,px+vx,py+vy,'var(--foreground)',1.7,'5 4'));
+        bowl.append(tag('circle',{cx:px,cy:py,r:3.6,fill:'var(--foreground)'}));
+        bowl.setAttribute('aria-label',buttons.find(b=>b.dataset.cut===key).textContent+'，容量保留率'+(100*ratio).toFixed(2)+'%');
+        drawZoom(h);
+      }
+      function drawZoom(totalH){
+        const w=zoom.clientWidth;
+        const h=Math.min(totalH,202);
+        zoom.setAttribute('height',h);
+        zoom.setAttribute('viewBox','0 0 '+w+' '+h);
+        zoom.replaceChildren();
+        const a=.31*w,b=.54*w,c=.68*w,d=.82*w;
+        const y=.60*h,tip=.24*h;
+        const contour='M 10 '+y+' L '+b+' '+y+' C '+(c-.055*w)+' '+y+' '+(c-.05*w)+' '+tip+' '+c+' '+tip+
+          ' C '+(c+.05*w)+' '+tip+' '+(c+.055*w)+' '+y+' '+d+' '+y+' L '+(w-10)+' '+y;
+        const slope=.36*h/w,edge=x=>y-(x-a)*slope;
+        const clip=tag('clipPath',{id:'spoon-cut-angle-clip'});
+        clip.append(tag('polygon',{points:'0,0 '+w+',0 '+w+','+edge(w)+' 0,'+edge(0)}));
+        const defs=tag('defs',{});defs.append(clip);
+        const chip=curve(contour,'var(--chip)',5);
+        chip.setAttribute('clip-path','url(#spoon-cut-angle-clip)');
+        zoom.append(defs,curve(contour,'var(--foreground)',4),chip);
+        zoom.append(line(7,edge(7),w-7,edge(w-7),'var(--foreground)',1.6,'5 4'));
+        const x0=.16*w,x1=.443*w;
+        zoom.append(line(x0,y-7,x0,y-29,'var(--soft)'),label(x0,y-37,'主碎片'));
+        zoom.append(line(c,tip-6,c,tip-17,'var(--soft)'),label(c,tip-24,'分离的小片'));
+        zoom.append(line(x1,y+8,x1,y+29,'var(--soft)'),label(x1,y+45,'留在勺上的材料'));
+      }
+      function select(value){
+        key=Object.hasOwn(cuts,value)?value:'deep';
+        for(const b of buttons)b.setAttribute('aria-pressed',String(key===b.dataset.cut));
+        draw();
+      }
+
+      for (const button of buttons) {
+        button.addEventListener("click", () => select(button.dataset.cut));
+      }
+      select(key);
+      new ResizeObserver(draw).observe(root.querySelector('.view'));
+    }, { once: true });
+
+    // 效率与抗损性
+    document.getElementById("panel-pareto").addEventListener("showfigure", () => {
+      const root = document.getElementById("spoon-frontier");
+      const el = id => root.querySelector("#"+id);
+      const slider = el("efficiency-point");
+      const chart = el("retention-chart");
+      const ceiling = 0.9**1.5;
+      const threshold = 0.8419512817445581;
+      const blue = "var(--viz-series-1)", orange = "var(--viz-series-2)";
+      const pct = val => (val*100).toFixed(2)+"%";
+      function pair(u) {
+        const p = 0.9*(1+u);
+        const h = Math.sqrt(0.02/(p+Math.hypot(p,0.2)));
+        const v = ceiling*(1+u/2)*Math.sqrt(1-u);
+        return {v,e:v+1.5*p*h+h**3};
+      }
+      const high = pair(0).e;
+      function rim(e) {
+        const k = e**(2/3), b = 1-k;
+        const q = ((1+b)*Math.atan(Math.sqrt(2*b/k))-Math.sqrt(2*b*k))/(2*Math.PI);
+        const f = Math.max(0,(0.1-q)/k);
+        const cosine = Math.sqrt(f*(2-f));
+        return (1-cosine)**2*(2+cosine)/2;
+      }
+      function upper(e) {
+        if (e===1) return rim(1);
+        if (e<=high) return Math.min(1,ceiling/e);
+        let lo=0, hi=0.1;
+        for (let i=0;i<44;i++) {
+          const u = (lo+hi)/2;
+          if (pair(u).e<e) lo=u;
+          else hi=u;
+        }
+        return pair(hi).v/e;
+      }
+      function points(lo,hi,n,fn) {
+        return Array.from({length:n+1},(_,i)=>{
+          const x = lo+(hi-lo)*i/n;
+          return {x,y:fn(x)};
+        });
+      }
+      const flat = [{x:.4,y:1},{x:ceiling,y:1}];
+      const risingCost = points(ceiling,high,100,upper);
+      for (let i=1;i<=100;i++) {
+        const {v,e} = pair(i/1000);
+        risingCost.push({x:e,y:v/e});
+      }
+      const common = points(.4,threshold,480,rim);
+      const dominated = points(threshold,1,130,rim);
+      function drawChart(e) {
+        const width = chart.clientWidth;
+        if (width < 80) return;
+        const height = width < 500 ? 245 : 270;
+        const left = 44, right = width - 24, top = 36, bottom = height - 34;
+        const x = n => left + (n - .4) * (right - left) / .6;
+        const y = n => top + (1 - n) * (bottom - top) / .7;
+        const ns = "http://www.w3.org/2000/svg";
+        const svg = document.createElementNS(ns, "svg");
+        svg.setAttribute("viewBox", "0 0 " + width + " " + height);
+        svg.setAttribute("role", "img");
+        svg.setAttribute("aria-label", "横轴为材料利用率，纵轴为最坏保留率。效率为 " + pct(e) +
+          " 时，整侧模型上确界为 " + pct(upper(e)) + "，球冠加平边为 " + pct(rim(e)) + "。");
+        function add(tag, attrs, text) {
+          const node = document.createElementNS(ns, tag);
+          for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value);
+          if (text) node.textContent = text;
+          svg.appendChild(node);
+        }
+        function label(px, py, value, anchor="middle") {
+          add("text", { x:px, y:py, "text-anchor":anchor, fill:"var(--muted-foreground)", "font-size":12 }, value);
+        }
+        function line(rows, color, dashed) {
+          const coords = rows.map(point => x(point.x).toFixed(2) + "," + y(point.y).toFixed(2));
+          add("polyline", { points:coords.join(" "), fill:"none", stroke:color,
+            "stroke-width":2.5, "stroke-dasharray":dashed ? "6 4" : "none" });
+        }
+        function dot(u, v, color, radius, hollow=false) {
+          add("circle", { cx:x(u), cy:y(v), r:radius, stroke:color,
+            "stroke-width":2, fill:hollow ? "var(--background)" : color });
+        }
+
+        label(0, 14, "最坏保留率", "start");
+        for (const tick of [40,60,80,100]) {
+          const py = y(tick/100);
+          add("line", {x1:left, x2:right, y1:py, y2:py, stroke:"var(--border)"});
+          label(left-8, py+4, tick+"%", "end");
+        }
+        const ticks = width < 420 ? [40,60,80,100] : [40,50,60,70,80,90,100];
+        for (const tick of ticks) label(x(tick/100), bottom+17, tick+"%");
+        add("line", {x1:x(e), x2:x(e), y1:top-6, y2:bottom, stroke:"var(--metal)", "stroke-dasharray":"3 3"});
+        line(flat, blue, true);
+        line(risingCost, blue, false);
+        line(common, orange, false);
+        line(dominated, orange, true);
+        dot(ceiling, 1, blue, 2.5);
+        label(x(ceiling), top-12, "85.38%");
+        // 效率趋于 100% 与恰好等于 100% 时的两个值分开画。
+        dot(1, .8505, blue, 4.5, true);
+        dot(1, rim(1), orange, 3.6);
+        dot(e, upper(e), blue, e === 1 ? 6.5 : 4.2, e === 1);
+        dot(e, rim(e), orange, 3.5);
+        chart.replaceChildren(svg);
+      }
+      const presets = root.querySelectorAll("[data-efficiency]");
+      for (const button of presets) {
+        button.addEventListener("click", () => {
+          slider.value = button.dataset.efficiency;
+          draw();
+        });
+      }
+      function sketches(e,ratio) {
+        const spiral=el("spiral-figure"), bowl=el("bowl-figure");
+        const width = bowl.clientWidth;
+        if (width<60) return;
+        const height = Math.min(129,width*0.72), cx=width/2,cy=height/2;
+        for(const figure of [spiral,bowl]){
+          figure.setAttribute("height",height);
+          figure.setAttribute("viewBox","0 0 "+width+" "+height);
+        }
+        const r = height*(e===1?.36:.21);
+        let ribbon = "M "+(cx+r)+" "+cy;
+        for(let j=0;j<=210;j++) {
+          const theta=4*Math.PI*j/210;
+          const radius=height*(0.315+0.134*j/210);
+          ribbon+=" L "+(cx+radius*Math.cos(theta))+" "+(cy+radius*Math.sin(theta));
+        }
+        spiral.innerHTML=`
+          <circle cx="${cx}" cy="${cy}" r="${r}" fill="${blue}" fill-opacity=".26" stroke="var(--metal)" stroke-width="1.6"/>
+          ${e<1?'<path d="'+ribbon+'" fill="none" stroke="'+blue+'" stroke-width="2.6" stroke-linejoin="round"/>':""}`;
+        spiral.setAttribute("aria-label",e===1?"完整半球的俯视图":"双圈窄带俯视示意，带长缩短");
+        const a=Math.min((width-14)/(2*ratio),height*.67),top=(height-a)/2;
+        const bowlArc="M "+(cx-a)+" "+top+" A "+a+" "+a+" 0 0 0 "+(cx+a)+" "+top;
+        bowl.innerHTML=`
+          <path d="${bowlArc} Z" fill="${orange}" fill-opacity=".22"/>
+          <path d="M ${cx-a*ratio} ${top} H ${cx-a} ${bowlArc} H ${cx+a*ratio}" fill="none" stroke="var(--metal)" stroke-width="2.5" stroke-linecap="round"/>
+          <path d="M ${cx-a} ${top} H ${cx+a}" stroke="${orange}" stroke-width="1.7"/>`;
+      }
+      function draw() {
+        const e=slider.valueAsNumber/10000,ratio=Math.sqrt(2/e**(2/3)-1);
+        el("efficiency-value").textContent=pct(e);
+        slider.setAttribute("aria-valuetext",pct(e));
+        el("sup-rate").textContent=pct(upper(e));
+        el("rim-rate").textContent=pct(rim(e));
+        el("sup-geometry").textContent=e===1?"纯半球":(e<=ceiling?"较浅球冠":e<=high?"半球加上带":"两段球面")+" · 窄带示意";
+        el("rim-geometry").textContent="外半径 ÷ 内半径  "+ratio.toFixed(3);
+        for (const button of presets) {
+          button.setAttribute("aria-pressed", String(button.dataset.efficiency === slider.value));
+        }
+        drawChart(e);
+        sketches(e,ratio);
+      }
+
+      slider.addEventListener("input", draw);
+      draw();
+      new ResizeObserver(draw).observe(root);
+    }, { once: true });
+
+    // 三把椭圆勺
+    document.getElementById("panel-design-test").addEventListener("showfigure", () => {
+      const root=document.getElementById('spoon-design-test');
+      const carry=root.querySelector('#spoon-carry');
+      const pour=root.querySelector('#spoon-pour');
+      const group=root.querySelector('.compare');
+      const buttons=Array.from(root.querySelectorAll('button[data-scoop]'));
+      const spoons=[
+        {name:'参考勺',a:27,b:16.5,h:9.7,d:.21120089787,shallow:2.128981801},
+        {name:'折中款',a:26.482309352,b:16.435823342,h:9.556479764,d:.449992626,shallow:2.245876075},
+        {name:'稳汤款',a:25.207707017,b:16.2871882,h:9.370105277,d:.891583162,shallow:2.341566585}
+      ];
+      const ns='http://www.w3.org/2000/svg';
+      function svgEl(tag,props){
+        const node=document.createElementNS(ns,tag);
+        for(const [k,v] of Object.entries(props))node.setAttribute(k,String(v));
+        return node;
+      }
+      for(const s of spoons){
+        const item=document.createElement('div');
+        item.className='item';
+        item.innerHTML='<div class="figure-title"><div class="model"></div><div class="text-small text-muted"></div></div><div class="illustration"><svg role="img"></svg></div><div class="volumes"><div class="text-small">端到嘴边 <span class="held"></span></div><div class="actual">倒出 <span class="amount"></span></div></div>';
+        item.querySelector('.model').textContent=s.name;
+        item.querySelector('.figure-title .text-small').textContent='勺头长 '+(2*s.a).toFixed(1)+' 毫米';
+        s.svg=item.querySelector('svg');
+        s.out=item.querySelector('.amount');
+        s.held=item.querySelector('.held');
+        group.append(item);
+      }
+      let mode='full';
+      function volume(s,u){
+        return Math.PI*s.a*s.b*s.h*u*u*(3+3*s.d-2*s.d*u)/6000;
+      }
+      function shape(s,theta){
+        const k=s.a*Math.tan(theta)/s.h;
+        const m=Math.sqrt(1+s.d*k*k);
+        const l=k*(1-s.d)>=2?0:1-k+(1+s.d)*k*k/(2*(1+m));
+        return {l,m,limit:volume(s,l/m)};
+      }
+      function paint(s,index,angle,vessel,held){
+        const w=s.svg.clientWidth;
+        if(!w)return;
+        const size=Math.min((w-14)/59,5.15);
+        const h=22+22*size;
+        const ox=w*.5-2*size,oy=h*.43;
+        const cosine=Math.cos(angle),sine=Math.sin(angle);
+        const point=(x,depth)=>[ox+size*(x*cosine+depth*sine),oy+size*(depth*cosine-x*sine)];
+        const edge1=point(-s.a,0),edge2=point(s.a,0);
+        const curve=[];
+        for(let i=0;i<=160;i++){
+          const t=-Math.cos(i*Math.PI/160);
+          const z=2*s.h*(1-t*t)/(1-s.d+Math.sqrt((1+s.d)**2-4*s.d*t*t));
+          curve.push(point(s.a*t,z).join(','));
+        }
+        const path='M'+curve.join(' L');
+        let lo=0,hi=1;
+        for(let i=0;i<38;i++){
+          const mid=(lo+hi)/2;
+          if(volume(s,mid)<held)lo=mid;
+          else hi=mid;
+        }
+        const surface=edge1[1]+size*s.h*cosine*(vessel.l-vessel.m*(lo+hi)/2);
+        s.svg.setAttribute('height',h);
+        s.svg.setAttribute('viewBox','0 0 '+w+' '+h);
+        s.svg.setAttribute('aria-label',s.name+'，途中留有'+held.toFixed(2)+'毫升汤');
+        const defs=svgEl('defs',{});
+        const clipId='sdt-bowl-'+index;
+        const clip=svgEl('clipPath',{id:clipId});
+        clip.append(svgEl('path',{d:path+' Z'}));
+        defs.append(clip);
+        const fill=svgEl('g',{'clip-path':'url(#'+clipId+')'});
+        fill.append(svgEl('rect',{x:0,y:surface,width:w,height:h,fill:'var(--liquid)'}));
+        fill.append(svgEl('line',{x1:0,x2:w,y1:surface,y2:surface,stroke:'var(--soup)','stroke-width':2.4}));
+        const rim=svgEl('line',{x1:edge1[0],y1:edge1[1],x2:edge2[0],y2:edge2[1],stroke:'var(--metal)','stroke-width':1,'stroke-dasharray':'3 4'});
+        const handle=svgEl('line',{x1:edge2[0],y1:edge2[1],x2:edge2[0]+size*5*cosine,y2:edge2[1]-size*5*sine,stroke:'var(--metal)','stroke-width':3,'stroke-linecap':'round'});
+        s.svg.replaceChildren(defs,fill,rim,handle,svgEl('path',{d:path,stroke:'var(--foreground)','stroke-width':2.6,'stroke-linecap':'round',fill:'none'}));
+      }
+      function draw(){
+        const tilt=carry.valueAsNumber,tip=pour.valueAsNumber;
+        root.querySelector('#carry-degrees').textContent=tilt+'°';
+        root.querySelector('#pour-degrees').textContent=tip+'°';
+        const rad=Math.PI/180;
+        for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset.scoop===mode));
+        spoons.forEach((s,i)=>{
+          const start=mode==='thin'?s.shallow:mode==='five'?5:volume(s,1);
+          const vessel=shape(s,tilt*rad);
+          const held=Math.min(start,vessel.limit);
+          const left=shape(s,tip*rad).limit;
+          s.held.textContent=held.toFixed(2);
+          s.out.textContent=Math.max(0,held-left).toFixed(2);
+          paint(s,i,tilt*rad,vessel,held);
+        });
+      }
+
+      for (const button of buttons) {
+        button.addEventListener("click", () => {
+          mode = button.dataset.scoop;
+          draw();
+        });
+      }
+      carry.addEventListener("input", draw);
+      pour.addEventListener("input", draw);
+      draw();
+      new ResizeObserver(draw).observe(root.querySelector('.body'));
+    }, { once: true });
+
+    const chapters = Array.from(document.querySelectorAll(".contents a"));
+    const selector = document.getElementById("chapter");
+    const previous = document.getElementById("previous");
+    const next = document.getElementById("next");
+    const pages = Array.from(document.querySelectorAll("main section"));
+    const names = chapters.map(link => link.lastChild.textContent.trim());
+    chapters.forEach((link, index) => {
+      selector.add(new Option((index + 1) + " / " + chapters.length + "　" + names[index], link.hash));
+    });
+
+    function openChapter() {
+      const index = Math.max(0, chapters.findIndex(link => link.hash === location.hash));
+      selector.selectedIndex = index;
+      chapters.forEach((link, position) => {
+        link.removeAttribute("aria-current");
+        pages[position].hidden = position !== index;
+      });
+      chapters[index].setAttribute("aria-current", "page");
+      document.title = names[index] + " · 勺子的几何学";
+      previous.hidden = index === 0;
+      if (index > 0) {
+        previous.href = chapters[index - 1].hash;
+        previous.innerHTML = "←&nbsp; <span>上一张　</span>" + names[index - 1];
+      }
+      const last = index === chapters.length - 1;
+      next.href = last ? chapters[0].hash : chapters[index + 1].hash;
+      next.innerHTML = last ? "回到第一张 ↑" : "<span>下一张　</span>" + names[index + 1] + "&nbsp; →";
+      pages[index].dispatchEvent(new Event("showfigure"));
+      window.scrollTo(0, 0);
+    }
+    selector.addEventListener("change", () => { location.hash = selector.value; });
+    window.addEventListener("hashchange", openChapter);
+    openChapter();
+  </script>
+</body>
+</html>

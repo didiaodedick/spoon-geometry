@@ -1,5 +1,9 @@
 # 一把勺子碎掉 10% 后，还能盛多少汤？
 
+**[打开九张交互图，自己试一试 →](https://didiaodedick.github.io/spoon-geometry/)**
+
+从一把缺了三分之一的勺子开始，拖动滑块，看看抬高手腕能多留住多少汤。也可以直接跳到 [半球的四种切法](https://didiaodedick.github.io/spoon-geometry/#cut-angles)、[效率达到 100% 时的突变](https://didiaodedick.github.io/spoon-geometry/#pareto) 或 [三把椭圆勺的比较](https://didiaodedick.github.io/spoon-geometry/#design-test)。
+
 同一把半球勺，从边缘切去相同面积的材料，再调整拿勺子的角度，剩余容量可以相差一倍以上。这个项目研究缺口的位置、勺面的曲率和断片的连通性怎样共同影响容量。
 
 **研究草稿，欢迎复核。** 问题来自一次用餐时观察到的勺面破损。数学推导、数值计算和文字整理使用了 AI 辅助。文稿尚待独立同行评审，相关结果的原创性也有待进一步查证。
